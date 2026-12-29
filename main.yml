@@ -1,0 +1,102 @@
+name: Build APK
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/com/mahendra/ductsqft
+
+          cat > settings.gradle <<'E'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          E
+
+          cat > app/build.gradle <<'E'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+              namespace 'com.mahendra.ductsqft'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.mahendra.ductsqft'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          E
+
+          cat > app/src/main/AndroidManifest.xml <<'E'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="Duct Sqft" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          E
+
+          cat > app/src/main/java/com/mahendra/ductsqft/MainActivity.java <<'E'
+          package com.mahendra.ductsqft;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  WebView w = new WebView(this);
+                  w.getSettings().setJavaScriptEnabled(true);
+                  w.loadUrl("file:///android_asset/index.html");
+                  setContentView(w);
+              }
+          }
+          E
+
+          cat > app/src/main/assets/index.html <<'E'
+          <!DOCTYPE html>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <style>
+          body{font-family:sans-serif;padding:16px}
+          input{display:block;width:100%;box-sizing:border-box;font-size:20px;padding:12px;margin:6px 0 14px}
+          #r{font-size:32px;font-weight:bold;color:#0b5cad}
+          </style>
+          <h2>Round Duct Sqft Calculator</h2>
+          Dia (inch)<input id="d" type="number" value="21">
+          Length (mm)<input id="l" type="number" value="1220">
+          Lock (mm)<input id="k" type="number" value="30">
+          <div id="r"></div><p id="p"></p>
+          <script>
+          function calc(){
+            var w = d.value*25.4*3.15 + Number(k.value);
+            r.textContent = (w*l.value*10.76/1000000).toFixed(2) + ' sq ft';
+            p.textContent = 'Lapet: ' + w.toFixed(2) + ' mm';
+          }
+          d.oninput = l.oninput = k.oninput = calc;
+          calc();
+          </script>
+          E
+
+      - run: gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DuctSqft-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
